@@ -8,7 +8,6 @@ Based on initial work of Ryu, Gwang (http://www.gpgstudy.com/gpgiki/LuaUnit)
 License: BSD License, see LICENSE.txt
 ]]--
 
-require("math")
 local M={}
 
 -- private exported functions (for testing)
@@ -110,9 +109,26 @@ You may also control LuaUnit options with the following environment variables:
 --
 ----------------------------------------------------------------
 
+-- Hosts can replace these operations after loading the module, before use.
+M.system = {
+    clock = function() return os.clock() end,
+    date = function(format) return os.date(format) end,
+    getenv = function(key) return os.getenv(key) end,
+    open = function(...) return io.open(...) end,
+    exit = function(code) os.exit(code) end,
+    debug = function() return debug end,
+    xpcall = xpcall,
+    seedRandom = function() math.randomseed(math.floor(M.system.clock()*1E11)) end,
+}
+
+local function requestExit(code)
+    M.system.exit(code)
+    error('LuaUnit exit handler returned for status '..code, 2)
+end
+
 local function dbg(...)
     -- print debug information if the environment variable _DEBUG is set
-    if (os.getenv("LUAUNIT_DEBUG")) then
+    if (M.system.getenv("LUAUNIT_DEBUG")) then
         local n = select("#", ...)
         local unpack = rawget(_G, "unpack") or table.unpack
         local values = { 'DEBUG' }
@@ -134,8 +150,7 @@ This is an attempt to mitigate this problem: we override os.exit() to now let a 
 exit the framework while we are running. When we are not running, it behaves normally.
 ]]
 
-M.oldOsExit = os.exit
-os.exit = function(...) 
+local function guardedExit(...)
     if M.LuaUnit and #M.LuaUnit.instances ~= 0 then
         local msg = [[You are trying to exit but there is still a running instance of LuaUnit.
 LuaUnit expects to run until the end before exiting with a complete status of successful/failed tests.
@@ -150,6 +165,14 @@ To force exit LuaUnit while running, please call before os.exit (assuming lu is 
     M.oldOsExit(...)
 end
 
+function M.system.installExitGuard()
+    M.oldOsExit = os.exit
+    os.exit = guardedExit
+    return function()
+        if os.exit == guardedExit then os.exit = M.oldOsExit end
+    end
+end
+
 local function pcall_or_abort(func, ...)
     -- unpack is a global function for Lua 5.1, otherwise use table.unpack
     local unpack = rawget(_G, "unpack") or table.unpack
@@ -159,7 +182,7 @@ local function pcall_or_abort(func, ...)
         print(result[2]) -- error message
         print()
         print(M.USAGE)
-        os.exit(-1)
+        requestExit(-1)
     end
     return unpack(result, 2)
 end
@@ -257,10 +280,12 @@ local function sortedPairs(tbl)
 end
 M.private.sortedPairs = sortedPairs
 
--- seed the random with a strongly varying seed
-math.randomseed(math.floor(os.clock()*1E11))
-
+local seeded = false
 local function randomizeTable( t )
+    if not seeded then
+        M.system.seedRandom()
+        seeded = true
+    end
     -- randomize the item orders of the table t
     for i = #t, 2, -1 do
         local j = math.random(i)
@@ -537,6 +562,20 @@ local function stripLuaunitTrace2( stackTrace, errMsg )
 
 end
 M.private.stripLuaunitTrace2 = stripLuaunitTrace2
+
+local function formatTraceback(message, prettyFuncName)
+    local debugger = M.system.debug()
+    if not (debugger and debugger.traceback) then return '' end
+    -- Skip this helper and pcall to start at the error handler.
+    local trace = string.sub(debugger.traceback("", 3), 2)
+    if prettyFuncName then
+        trace = trace:gsub("in (%a+) 'methodInstance'", "in %1 '"..prettyFuncName.."'")
+    end
+    if STRIP_LUAUNIT_FROM_STACKTRACE then
+        trace = stripLuaunitTrace2(trace, message)
+    end
+    return trace
+end
 
 local function prettystr_sub(v, indentLevel, printTableRefs, cycleDetectTable )
     local type_v = type(v)
@@ -2336,7 +2375,7 @@ JUnitOutput.__class__ = 'JUnitOutput'
         if string.sub(self.fname,-4) ~= '.xml' then
             self.fname = self.fname..'.xml'
         end
-        self.fd = io.open(self.fname, "w")
+        self.fd = M.system.open(self.fname, "w")
         if self.fd == nil then
             error("Could not open file for writing: "..self.fname)
         end
@@ -2856,12 +2895,12 @@ end
 
     function M.LuaUnit.help()
         print(M.USAGE)
-        os.exit(0)
+        requestExit(0)
     end
 
     function M.LuaUnit.version()
         print('LuaUnit v'..M.VERSION..' by Philippe Fremy <phil@freehackers.org>')
-        os.exit(0)
+        requestExit(0)
     end
 
 ----------------------------------------------------------------
@@ -3004,9 +3043,9 @@ end
             currentClassNode = nil,
             currentNode = nil,
             suiteStarted = true,
-            startTime = os.clock(),
-            startDate = os.date(os.getenv('LUAUNIT_DATEFMT')),
-            startIsodate = os.date('%Y-%m-%dT%H:%M:%S'),
+            startTime = M.system.clock(),
+            startDate = M.system.date(M.system.getenv('LUAUNIT_DATEFMT')),
+            startIsodate = M.system.date('%Y-%m-%dT%H:%M:%S'),
             patternIncludeFilter = self.patternIncludeFilter,
 
             -- list of test node status
@@ -3048,7 +3087,7 @@ end
             testName,
             self.result.currentClassName
         )
-        self.result.currentNode.startTime = os.clock()
+        self.result.currentNode.startTime = M.system.clock()
         table.insert( self.result.allTests, self.result.currentNode )
         self.output:startTest( testName )
 
@@ -3111,7 +3150,7 @@ end
 
     function M.LuaUnit:endTest()
         local node = self.result.currentNode
-        node.duration = os.clock() - node.startTime
+        node.duration = M.system.clock() - node.startTime
         node.startTime = nil
         self.output:endTest( node )
 
@@ -3153,7 +3192,7 @@ end
         if self.result.suiteStarted == false then
             error('LuaUnit:endSuite() -- suite was already ended' )
         end
-        self.result.duration = os.clock()-self.result.startTime
+        self.result.duration = M.system.clock()-self.result.startTime
         self.result.suiteStarted = false
 
         -- Expose test counts for outputter's endSuite(). This could be managed
@@ -3201,20 +3240,21 @@ end
         -- else, it's method of a class being called.
 
         local function err_handler(e)
-            -- transform error into a table, adding the traceback information
+            -- Diagnostic failures must not replace the original error.
+            local ok, trace = pcall(formatTraceback, e, prettyFuncName)
             return {
                 status = NodeStatus.ERROR,
                 msg = e,
-                trace = string.sub(debug.traceback("", 1), 2)
+                trace = ok and type(trace) == 'string' and trace or ''
             }
         end
 
         local ok, err
         if classInstance then
             -- stupid Lua < 5.2 does not allow xpcall with arguments so let's use a workaround
-            ok, err = xpcall( function () methodInstance(classInstance) end, err_handler )
+            ok, err = M.system.xpcall( function () methodInstance(classInstance) end, err_handler )
         else
-            ok, err = xpcall( function () methodInstance() end, err_handler )
+            ok, err = M.system.xpcall( function () methodInstance() end, err_handler )
         end
         if ok then
             return {status = NodeStatus.SUCCESS}
@@ -3234,14 +3274,6 @@ end
         if err.status == NodeStatus.SUCCESS or err.status == NodeStatus.SKIP then
             err.trace = nil
             return err
-        end
-
-        -- reformat / improve the stack trace
-        if prettyFuncName then -- we do have the real method name
-            err.trace = err.trace:gsub("in (%a+) 'methodInstance'", "in %1 '"..prettyFuncName.."'")
-        end
-        if STRIP_LUAUNIT_FROM_STACKTRACE then
-            err.trace = stripLuaunitTrace2(err.trace, err.msg)
         end
 
         return err -- return the error "object" (table)
@@ -3496,7 +3528,7 @@ end
         if self.result.aborted then
             print("LuaUnit ABORTED (as requested by --error or --failure option)")
             self:unregisterSuite()
-            os.exit(-2)
+            requestExit(-2)
         end
     end
 
@@ -3569,17 +3601,27 @@ end
         return runner:runSuite(...)
     end
 
+    local restoreExit
+    local function removeSuite(index)
+        table.remove(M.LuaUnit.instances, index)
+        if #M.LuaUnit.instances == 0 and restoreExit then
+            restoreExit()
+            restoreExit = nil
+        end
+    end
+
     function M.LuaUnit:registerSuite()
         -- register the current instance into our global array of instances
         -- print('-> Register suite')
         dbg('registerSuite()')
+        if #M.LuaUnit.instances == 0 then restoreExit = M.system.installExitGuard() end
         M.LuaUnit.instances[ #M.LuaUnit.instances+1 ] = self
     end
 
     function M.unregisterCurrentSuite()
         -- force unregister the last registered suite
         dbg('unregisterCurrentSuite()')
-        table.remove(M.LuaUnit.instances, #M.LuaUnit.instances)
+        removeSuite(#M.LuaUnit.instances)
     end
 
     function M.LuaUnit:unregisterSuite()
@@ -3594,7 +3636,7 @@ end
         end
 
         if instanceIdx ~= nil then
-            table.remove(M.LuaUnit.instances, instanceIdx)
+            removeSuite(instanceIdx)
             -- print('Unregister done')
         end
 
@@ -3633,13 +3675,13 @@ end
         self.testPrefix           = self.testPrefix or options.testPrefix
         self.testSuffix           = self.testSuffix or options.testSuffix
 
-        options.output     = options.output or os.getenv('LUAUNIT_OUTPUT')
-        options.fname      = options.fname  or os.getenv('LUAUNIT_JUNIT_FNAME')
+        options.output     = options.output or M.system.getenv('LUAUNIT_OUTPUT')
+        options.fname      = options.fname  or M.system.getenv('LUAUNIT_JUNIT_FNAME')
 
         if options.output then
             if options.output:lower() == 'junit' and options.fname == nil then
                 print('With junit output, a filename must be supplied with -n or --name')
-                os.exit(-1)
+                requestExit(-1)
             end
             pcall_or_abort(self.setOutputType, self, options.output, options.fname)
         end

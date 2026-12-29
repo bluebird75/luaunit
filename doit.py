@@ -132,9 +132,11 @@ def buildrock():
     # Packaging into source rocks
     report('Start preparing rock')
     shutil.move('test/test_luaunit.lua', '.')
+    shutil.move('test/test_host_services.lua', '.')
     shutil.rmtree('test')
     os.mkdir('test')
     shutil.move('test_luaunit.lua', 'test')
+    shutil.move('test_host_services.lua', 'test')
     shutil.move('run_unit_tests.lua', 'test')
 
     for p in glob.glob('*.lua'):

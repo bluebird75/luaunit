@@ -24,6 +24,7 @@ if not no_error then
 	-- the stack trace to start with test/test_luaunit.lua
 	TestLuaUnitUtilities.test_FailFmt = nil
 end
+require(no_error and 'test.test_host_services' or 'test_host_services')
 local lu = require('luaunit')
 
 lu.LuaUnit.verbosity = 2
