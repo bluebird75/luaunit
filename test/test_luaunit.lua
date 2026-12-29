@@ -1125,6 +1125,102 @@ bar"=1}]] )
 
 TestLuaUnitOutputters = { __class__ = 'TestOutputters' }
 
+    function TestLuaUnitOutputters:testReuseBuiltInFormatters()
+        local runner = lu.LuaUnit.new()
+        runner.result = {}
+        for _, name in ipairs({'Text', 'Tap'}) do
+            local formatter = lu[name .. 'Output']
+            lu.assertIsTable(formatter, name .. ' formatter should be public')
+            runner:setOutputType(name)
+            lu.assertIs(formatter, runner.outputType)
+            local output = formatter.new(runner)
+            lu.assertIs(output.result, runner.result)
+            lu.assertIsFunction(output.endTest)
+        end
+    end
+
+    -- Only this helper knows how a formatter is connected to a destination.
+    local function captureOutput(output)
+        local buffer = { text = '' }
+        function output:emit(...)
+            buffer.text = buffer.text .. table.concat({...})
+        end
+        function output:emitLine(...)
+            self:emit(...)
+            self:emit('\n')
+        end
+        function output:flushOutput()
+            buffer.flushed = buffer.text
+        end
+        return buffer
+    end
+
+    function TestLuaUnitOutputters:testIndependentTextDestinations()
+        local node = lu.NodeStatus.new(1, 'testAdd', 'TestMath')
+        local runner = { result = { currentNode = node } }
+        local verbose, brief = lu.TextOutput.new(runner), lu.TextOutput.new(runner)
+        verbose.verbosity = lu.VERBOSITY_VERBOSE
+        local details, progress = captureOutput(verbose), captureOutput(brief)
+
+        verbose:startTest(node.testName)
+        lu.assertEquals(details.text, '    testAdd ... ')
+        brief:endTest(node)
+        verbose:endTest(node)
+        lu.assertEquals(details.text, '    testAdd ... Ok\n')
+        lu.assertEquals(progress.text, '.')
+        lu.assertEquals(progress.flushed, '.')
+    end
+
+    function TestLuaUnitOutputters:testTapDestination()
+        local runner = { result = { selectedCount = 2, currentTestNumber = 1, startDate = 'today' } }
+        local tap = lu.TapOutput.new(runner)
+        local destination = captureOutput(tap)
+        local node = lu.NodeStatus.new(1, 'testAdd', 'TestMath')
+        tap:startSuite()
+        tap:endTest(node)
+        runner.result.currentTestNumber = 2
+        node = lu.NodeStatus.new(2, 'testSubtract', 'TestMath')
+        node:fail('wrong answer', 'trace')
+        tap.verbosity = lu.VERBOSITY_VERBOSE
+        tap:updateStatus(node)
+        lu.assertEquals(destination.text,
+            '1..2\n# Started on today\nok     1\ttestAdd\n' ..
+            'not ok 2\ttestSubtract\n#   wrong answer\n#   trace\n')
+    end
+
+    function TestLuaUnitOutputters:testRedirectedSuiteDoesNotWriteToConsole()
+        local function run(formatter)
+            local runner = lu.LuaUnit.new()
+            local destination
+            runner.outputType = { new = function(r)
+                local output = formatter.new(r)
+                destination = captureOutput(output)
+                return output
+            end }
+            runner:runSuiteByInstancesNoCmdLineParsing({
+                {'testPass', function() end},
+                {'testFail', function() lu.fail('my failure') end},
+                {'testSkip', function() lu.skip('later') end},
+            })
+            return destination.text
+        end
+
+        local savedPrint, savedStdout = print, io.stdout
+        local writes = 0
+        local function record() writes = writes + 1 end
+        rawset(_G, 'print', record)
+        rawset(io, 'stdout', { write = record, flush = record })
+        local ok, text, tap = pcall(function()
+            return run(lu.TextOutput), run(lu.TapOutput)
+        end)
+        rawset(_G, 'print', savedPrint)
+        rawset(io, 'stdout', savedStdout)
+        if not ok then error(text) end
+        lu.assertEquals(writes, 0)
+        lu.assertStrContains(text, 'my failure')
+        lu.assertStrContains(tap, '# SKIP later')
+    end
+
     -- JUnitOutput:startSuite() can raise errors on its own, cover those
     function TestLuaUnitOutputters:testJUnitOutputErrors()
         local runner = lu.LuaUnit.new()
