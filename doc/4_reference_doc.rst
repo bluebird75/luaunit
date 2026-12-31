@@ -698,6 +698,47 @@ This mode is used by LuaUnit for its internal validation.
 
 
 
+Sending TEXT or TAP to another destination
+------------------------------------------
+
+Use ``lu.TextOutput.new(runner)`` or ``lu.TapOutput.new(runner)`` to reuse
+the built-in formatting. Override these methods on an individual formatter
+to choose where its output goes.
+
+* ``emit(...)`` writes the arguments without adding a newline. The default
+  calls ``io.stdout:write(...)``.
+* ``emitLine(...)`` writes a complete line or, with no arguments, a blank
+  line. The default calls ``print(...)``.
+* ``flushOutput()`` makes buffered progress visible without adding a
+  newline. The default calls ``io.stdout:flush()``.
+
+For example, this runner collects a TEXT report in memory:
+
+.. code-block:: lua
+
+    local lu = require('luaunit')
+    local chunks = {}
+    local runner = lu.LuaUnit.new()
+    runner.outputType = {
+        new = function(r)
+            local output = lu.TextOutput.new(r)
+            function output:emit(...)
+                table.insert(chunks, table.concat({...}))
+            end
+            function output:emitLine(...)
+                self:emit(...)
+                self:emit('\n')
+            end
+            function output:flushOutput() end
+            return output
+        end
+    }
+    runner:runSuiteByInstances({{'testExample', function() end}})
+    local report = table.concat(chunks)
+
+Each formatter has its own destination. Other runners and calls to
+``print`` inside the tests keep their usual behavior.
+
 Test collection and execution process
 ======================================
 

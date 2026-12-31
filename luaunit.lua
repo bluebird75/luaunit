@@ -2226,6 +2226,19 @@ function genericOutput.new(runner, default_verbosity)
     return setmetatable( t, genericOutput_MT)
 end
 
+-- Output destinations can override these methods independently per formatter.
+function genericOutput:emit(...)
+    io.stdout:write(...)
+end
+
+function genericOutput:emitLine(...)
+    print(...)
+end
+
+function genericOutput:flushOutput()
+    io.stdout:flush()
+end
+
 -- abstract ("empty") methods
 function genericOutput:startSuite() 
     -- Called once, when the suite is started
@@ -2264,6 +2277,7 @@ end
 ----------------------------------------------------------------
 
 local TapOutput = genericOutput.new() -- derived class
+M.TapOutput = TapOutput
 local TapOutput_MT = { __index = TapOutput } -- metatable
 TapOutput.__class__ = 'TapOutput'
 
@@ -2275,38 +2289,38 @@ TapOutput.__class__ = 'TapOutput'
     end
     function TapOutput:startSuite()
         -- Embedders may redirect print, so keep all TAP lines on the same stream.
-        io.stdout:write("1..", self.result.selectedCount, "\n")
-        io.stdout:write('# Started on ', self.result.startDate, "\n")
+        self:emit("1..", self.result.selectedCount, "\n")
+        self:emit('# Started on ', self.result.startDate, "\n")
     end
     function TapOutput:startClass(className)
         if className ~= '[TestFunctions]' then
-            io.stdout:write('# Starting class: ', className, "\n")
+            self:emit('# Starting class: ', className, "\n")
         end
     end
 
     function TapOutput:updateStatus( node )
         if node:isSkipped() then
-            io.stdout:write("ok ", self.result.currentTestNumber, "\t# SKIP ", node.msg, "\n" )
+            self:emit("ok ", self.result.currentTestNumber, "\t# SKIP ", node.msg, "\n" )
             return
         end
 
-        io.stdout:write("not ok ", self.result.currentTestNumber, "\t", node.testName, "\n")
+        self:emit("not ok ", self.result.currentTestNumber, "\t", node.testName, "\n")
         if self.verbosity > M.VERBOSITY_LOW then
-           io.stdout:write( prefixString( '#   ', node.msg ), "\n" )
+           self:emit( prefixString( '#   ', node.msg ), "\n" )
         end
         if (node:isFailure() or node:isError()) and self.verbosity > M.VERBOSITY_DEFAULT then
-           io.stdout:write( prefixString( '#   ', node.stackTrace ), "\n" )
+           self:emit( prefixString( '#   ', node.stackTrace ), "\n" )
         end
     end
 
     function TapOutput:endTest( node )
         if node:isSuccess() then
-            io.stdout:write("ok     ", self.result.currentTestNumber, "\t", node.testName, "\n")
+            self:emit("ok     ", self.result.currentTestNumber, "\t", node.testName, "\n")
         end
     end
 
     function TapOutput:endSuite()
-        io.stdout:write( '# ', M.LuaUnit.statusLine( self.result ), "\n" )
+        self:emit( '# ', M.LuaUnit.statusLine( self.result ), "\n" )
         return self.result.notSuccessCount
     end
 
@@ -2505,6 +2519,7 @@ then OK or FAILED (failures=1, error=1)
 ]]
 
 local TextOutput = genericOutput.new() -- derived class
+M.TextOutput = TextOutput
 local TextOutput_MT = { __index = TextOutput } -- metatable
 TextOutput.__class__ = 'TextOutput'
 
@@ -2516,53 +2531,53 @@ TextOutput.__class__ = 'TextOutput'
 
     function TextOutput:startSuite()
         if self.verbosity > M.VERBOSITY_DEFAULT then
-            print( 'Started on '.. self.result.startDate )
+            self:emitLine( 'Started on '.. self.result.startDate )
         end
     end
 
     function TextOutput:startTest(testName)
         if self.verbosity > M.VERBOSITY_DEFAULT then
-            io.stdout:write( "    ", self.result.currentNode.testName, " ... " )
+            self:emit( "    ", self.result.currentNode.testName, " ... " )
         end
     end
 
     function TextOutput:endTest( node )
         if node:isSuccess() then
             if self.verbosity > M.VERBOSITY_DEFAULT then
-                io.stdout:write("Ok\n")
+                self:emit("Ok\n")
             else
-                io.stdout:write(".")
-                io.stdout:flush()
+                self:emit(".")
+                self:flushOutput()
             end
         else
             if self.verbosity > M.VERBOSITY_DEFAULT then
-                print( node.status )
-                print( node.msg )
+                self:emitLine( node.status )
+                self:emitLine( node.msg )
                 --[[
                 -- find out when to do this:
                 if self.verbosity > M.VERBOSITY_DEFAULT then
-                    print( node.stackTrace )
+                    self:emitLine( node.stackTrace )
                 end
                 ]]
             else
                 -- write only the first character of status E, F or S
-                io.stdout:write(string.sub(node.status, 1, 1))
-                io.stdout:flush()
+                self:emit(string.sub(node.status, 1, 1))
+                self:flushOutput()
             end
         end
     end
 
     function TextOutput:displayOneFailedTest( index, fail )
-        print(index..") "..fail.testName )
-        print( fail.msg )
-        print( fail.stackTrace )
-        print()
+        self:emitLine(index..") "..fail.testName )
+        self:emitLine( fail.msg )
+        self:emitLine( fail.stackTrace )
+        self:emitLine()
     end
 
     function TextOutput:displayErroredTests()
         if #self.result.errorTests ~= 0 then
-            print("Tests with errors:")
-            print("------------------")
+            self:emitLine("Tests with errors:")
+            self:emitLine("------------------")
             for i, v in ipairs(self.result.errorTests) do
                 self:displayOneFailedTest(i, v)
             end
@@ -2571,8 +2586,8 @@ TextOutput.__class__ = 'TextOutput'
 
     function TextOutput:displayFailedTests()
         if #self.result.failedTests ~= 0 then
-            print("Failed tests:")
-            print("-------------")
+            self:emitLine("Failed tests:")
+            self:emitLine("-------------")
             for i, v in ipairs(self.result.failedTests) do
                 self:displayOneFailedTest(i, v)
             end
@@ -2581,15 +2596,15 @@ TextOutput.__class__ = 'TextOutput'
 
     function TextOutput:endSuite()
         if self.verbosity > M.VERBOSITY_DEFAULT then
-            print("=========================================================")
+            self:emitLine("=========================================================")
         else
-            print()
+            self:emitLine()
         end
         self:displayErroredTests()
         self:displayFailedTests()
-        print( M.LuaUnit.statusLine( self.result ) )
+        self:emitLine( M.LuaUnit.statusLine( self.result ) )
         if self.result.notSuccessCount == 0 then
-            print('OK')
+            self:emitLine('OK')
         end
     end
 
