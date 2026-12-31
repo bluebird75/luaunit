@@ -17,7 +17,7 @@ on:
 # ------------|-----------------------------|
 # Lua 5.1     |    X    |         |         |
 # ------------|-----------------------------|
-# Lua 5.2     |         |         |    X    |
+# Lua 5.2     |         |    X    |         |
 # ------------|-----------------------------|
 # Lua 5.3     |         |    X    |         |
 # ------------|-----------------------------|
@@ -30,6 +30,7 @@ on:
 # - newest version is tested on all platform
 # - Each of lua 5.1, lua 5.2, lua 5.3, lua 5.4 luajit 2.0 is tested only on one platform
 # - we luacheck the code and run the examples only on the latest lua
+# - limit the number of runner on MacOs X because they are scarce
 jobs:
   lua:
     runs-on: ${{ matrix.os }}
@@ -43,7 +44,7 @@ jobs:
           - os: ubuntu-latest
             luaVersion: 5.1
 
-          - os: macos-latest
+          - os: windows-latest
             luaVersion: 5.2
 
           - os: windows-latest
