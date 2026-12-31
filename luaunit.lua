@@ -2232,7 +2232,8 @@ function genericOutput:emit(...)
 end
 
 function genericOutput:emitLine(...)
-    print(...)
+    io.stdout:write(...)
+    io.stdout:write('\n')
 end
 
 function genericOutput:flushOutput()
@@ -2289,38 +2290,38 @@ TapOutput.__class__ = 'TapOutput'
     end
     function TapOutput:startSuite()
         -- Embedders may redirect print, so keep all TAP lines on the same stream.
-        self:emit("1..", self.result.selectedCount, "\n")
-        self:emit('# Started on ', self.result.startDate, "\n")
+        self:emitLine("1..", self.result.selectedCount)
+        self:emitLine('# Started on ', self.result.startDate)
     end
     function TapOutput:startClass(className)
         if className ~= '[TestFunctions]' then
-            self:emit('# Starting class: ', className, "\n")
+            self:emitLine('# Starting class: ', className)
         end
     end
 
     function TapOutput:updateStatus( node )
         if node:isSkipped() then
-            self:emit("ok ", self.result.currentTestNumber, "\t# SKIP ", node.msg, "\n" )
+            self:emitLine("ok ", self.result.currentTestNumber, "\t# SKIP ", node.msg )
             return
         end
 
-        self:emit("not ok ", self.result.currentTestNumber, "\t", node.testName, "\n")
+        self:emitLine("not ok ", self.result.currentTestNumber, "\t", node.testName)
         if self.verbosity > M.VERBOSITY_LOW then
-           self:emit( prefixString( '#   ', node.msg ), "\n" )
+           self:emitLine( prefixString( '#   ', node.msg ) )
         end
         if (node:isFailure() or node:isError()) and self.verbosity > M.VERBOSITY_DEFAULT then
-           self:emit( prefixString( '#   ', node.stackTrace ), "\n" )
+           self:emitLine( prefixString( '#   ', node.stackTrace ) )
         end
     end
 
     function TapOutput:endTest( node )
         if node:isSuccess() then
-            self:emit("ok     ", self.result.currentTestNumber, "\t", node.testName, "\n")
+            self:emitLine("ok     ", self.result.currentTestNumber, "\t", node.testName)
         end
     end
 
     function TapOutput:endSuite()
-        self:emit( '# ', M.LuaUnit.statusLine( self.result ), "\n" )
+        self:emitLine( '# ', M.LuaUnit.statusLine( self.result ))
         return self.result.notSuccessCount
     end
 
@@ -2355,30 +2356,30 @@ JUnitOutput.__class__ = 'JUnitOutput'
             error("Could not open file for writing: "..self.fname)
         end
 
-        print('# XML output to '..self.fname)
-        print('# Started on '..self.result.startDate)
+        self:emitLine('# XML output to '..self.fname)
+        self:emitLine('# Started on '..self.result.startDate)
     end
     function JUnitOutput:startClass(className)
         if className ~= '[TestFunctions]' then
-            print('# Starting class: '..className)
+            self:emitLine('# Starting class: '..className)
         end
     end
     function JUnitOutput:startTest(testName)
-        print('# Starting test: '..testName)
+        self:emitLine('# Starting test: '..testName)
     end
 
     function JUnitOutput:updateStatus( node )
         if node:isFailure() then
-            print( '#   Failure: ' .. prefixString( '#   ', node.msg ):sub(4, nil) )
+            self:emitLine( '#   Failure: ' .. prefixString( '#   ', node.msg ):sub(4, nil) )
             -- print('# ' .. node.stackTrace)
         elseif node:isError() then
-            print( '#   Error: ' .. prefixString( '#   '  , node.msg ):sub(4, nil) )
+            self:emitLine( '#   Error: ' .. prefixString( '#   '  , node.msg ):sub(4, nil) )
             -- print('# ' .. node.stackTrace)
         end
     end
 
     function JUnitOutput:endSuite()
-        print( '# '..M.LuaUnit.statusLine(self.result))
+        self:emitLine( '# '..M.LuaUnit.statusLine(self.result))
 
         -- XML file writing
         self.fd:write('<?xml version="1.0" encoding="UTF-8" ?>\n')
@@ -3137,7 +3138,7 @@ end
                 -- Runtime error - abort test execution as requested by
                 -- "--error" option. This is done by setting a special
                 -- flag that gets handled in internalRunSuiteByInstances().
-                print("\nERROR during LuaUnit test execution:\n" .. node.msg)
+                self.output:emitLine("\nERROR during LuaUnit test execution:\n" .. node.msg)
                 self.result.aborted = true
             end
         elseif node:isFailure() then
@@ -3145,7 +3146,7 @@ end
                 -- Failure - abort test execution as requested by
                 -- "--failure" option. This is done by setting a special
                 -- flag that gets handled in internalRunSuiteByInstances().
-                print("\nFailure during LuaUnit test execution:\n" .. node.msg)
+                self.output:emitLine("\nFailure during LuaUnit test execution:\n" .. node.msg)
                 self.result.aborted = true
             end
         elseif node:isSkipped() then
@@ -3509,7 +3510,7 @@ end
         self:endSuite()
 
         if self.result.aborted then
-            print("LuaUnit ABORTED (as requested by --error or --failure option)")
+            self.output:emitLine("LuaUnit ABORTED (as requested by --error or --failure option)")
             self:unregisterSuite()
             os.exit(-2)
         end
