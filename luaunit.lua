@@ -109,7 +109,8 @@ You may also control LuaUnit options with the following environment variables:
 --
 ----------------------------------------------------------------
 
--- Hosts can replace these operations after loading the module, before use.
+-- When using LuaUnit in an embedded environment where the default Lua system functions and modules are not available, you
+-- can provide a replacement for the below functions to get LuaUnit to run nonetheless.
 M.system = {
 
     -- Essential part of LuaUnit, used to catch errors when running tests and continue running tests after an error.
