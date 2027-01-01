@@ -277,7 +277,7 @@ local function sortedNext(state, control)
     -- the keys) used by the iteration, to find the next one quickly.
     local key
 
-    --print("sortedNext: control = "..tostring(control) )
+    --dbg("sortedNext: control = "..tostring(control) )
     if control == nil then
         -- start of iteration
         state.count = #state.sortedIdx
@@ -415,9 +415,9 @@ local function patternFilter(patterns, expr)
                 -- at least one include pattern specified, a match is required
                 default = false
             end
-            -- print('pattern: ',pattern)
-            -- print('exclude: ',exclude)
-            -- print('default: ',default)
+            -- dbg('pattern: ',pattern)
+            -- dbg('exclude: ',exclude)
+            -- dbg('default: ',default)
 
             if string.find(expr, pattern) then
                 -- set result to false when excluding, true otherwise
@@ -578,35 +578,35 @@ local function stripLuaunitTrace2( stackTrace, errMsg )
         return s:find('[/\\]luaunit%.lua:%d+: ') ~= nil
     end
 
-    -- print( '<<'..stackTrace..'>>' )
+    -- dbg( '<<'..stackTrace..'>>' )
 
     local t = strsplit( '\n', stackTrace )
-    -- print( prettystr(t) )
+    -- dbg( prettystr(t) )
 
     local idx = 2
 
     local errMsgFileLine = extractFileLineInfo(errMsg)
-    -- print('emfi="'..errMsgFileLine..'"')
+    -- dbg('emfi="'..errMsgFileLine..'"')
 
     -- remove lines that are still part of luaunit
     while t[idx] and extractFileLineInfo(t[idx]) ~= errMsgFileLine do
-        -- print('Removing : '..t[idx] )
+        -- dbg('Removing : '..t[idx] )
         table.remove(t, idx)
     end
 
     -- keep lines until we hit luaunit again
     while t[idx] and (not isLuaunitInternalLine(t[idx])) do
-        -- print('Keeping : '..t[idx] )
+        -- dbg('Keeping : '..t[idx] )
         idx = idx + 1
     end
 
     -- remove remaining luaunit lines
     while t[idx] do
-        -- print('Removing2 : '..t[idx] )
+        -- dbg('Removing2 : '..t[idx] )
         table.remove(t, idx)
     end
 
-    -- print( prettystr(t) )
+    -- dbg( prettystr(t) )
     return table.concat( t, '\n')
 
 end
@@ -720,20 +720,20 @@ function M.adjust_err_msg_with_iter( err_msg, iter_msg )
     if (err_msg:find( M.SKIP_PREFIX ) == 1) or (err_msg:match( '('..RE_FILE_LINE..')' .. M.SKIP_PREFIX .. ".*" ) ~= nil) then
         -- substitute prefix by iteration message
         err_msg = err_msg:gsub('.*'..M.SKIP_PREFIX, iter_msg, 1)
-        -- print("failure detected")
+        -- dbg("failure detected")
         return err_msg, M.NodeStatus.SKIP
     end
 
     if (err_msg:find( M.FAILURE_PREFIX ) == 1) or (err_msg:match( '('..RE_FILE_LINE..')' .. M.FAILURE_PREFIX .. ".*" ) ~= nil) then
         -- substitute prefix by iteration message
         err_msg = err_msg:gsub(M.FAILURE_PREFIX, iter_msg, 1)
-        -- print("failure detected")
+        -- dbg("failure detected")
         return err_msg, M.NodeStatus.FAIL
     end
 
 
 
-    -- print("error detected")
+    -- dbg("error detected")
     -- regular error, not a failure
     if iter_msg then
         local match
@@ -1334,7 +1334,7 @@ local function _is_table_equals(actual, expected, cycleDetectTable, marginForAlm
 
     cycleDetectTable is an internal argument used during recursion on tables.
     ]]
-    --print('_is_table_equals( \n     '..prettystr(actual)..'\n      , '..prettystr(expected)..
+    --dbg('_is_table_equals( \n     '..prettystr(actual)..'\n      , '..prettystr(expected)..
     --                        '\n     , '..prettystr(cycleDetectTable)..'\n    , '..prettystr(marginForAlmostEqual)..' )')
 
     local type_a, type_e = type(actual), type(expected)
@@ -1363,11 +1363,11 @@ local function _is_table_equals(actual, expected, cycleDetectTable, marginForAlm
         --       and above, __eq is supported if either table has a metatable with __eq defined.
         local is_ok, mt_eq_fn = pcall(_get_mt_eq, actual)
         local is_ok2, mt_eq_fn2 = pcall(_get_mt_eq, expected)
-        -- print('is_ok, mt_eq_fn, is_ok2, mt_eq_fn2 = ', is_ok, mt_eq_fn, is_ok2, mt_eq_fn2)
+        -- dbg('is_ok, mt_eq_fn, is_ok2, mt_eq_fn2 = ', is_ok, mt_eq_fn, is_ok2, mt_eq_fn2)
         if M._LUAVERSION < "Lua 5.3" then
             -- Lua 5.1 and 5.2: __eq is only supported if both tables have the same metatable
             if is_ok and is_ok2 and mt_eq_fn and (mt_eq_fn == mt_eq_fn2) then
-                -- print('calling comparison function: ', mt_eq_fn)
+                -- dbg('calling comparison function: ', mt_eq_fn)
                 return mt_eq_fn(actual, expected)
             end
         else
@@ -1380,7 +1380,7 @@ local function _is_table_equals(actual, expected, cycleDetectTable, marginForAlm
             end
         end
     end
-    -- print('calling default comparison on '..prettystr(actual)..' and '..prettystr(expected))
+    -- dbg('calling default comparison on '..prettystr(actual)..' and '..prettystr(expected))
 
     cycleDetectTable = cycleDetectTable or { actual={}, expected={} }
     if cycleDetectTable.actual[ actual ] then
@@ -2488,10 +2488,10 @@ JUnitOutput.__class__ = 'JUnitOutput'
     function JUnitOutput:updateStatus( node )
         if node:isFailure() then
             self:emitLine( '#   Failure: ' .. prefixString( '#   ', node.msg ):sub(4, nil) )
-            -- print('# ' .. node.stackTrace)
+            -- dbg('# ' .. node.stackTrace)
         elseif node:isError() then
             self:emitLine( '#   Error: ' .. prefixString( '#   '  , node.msg ):sub(4, nil) )
-            -- print('# ' .. node.stackTrace)
+            -- dbg('# ' .. node.stackTrace)
         end
     end
 
@@ -2734,7 +2734,6 @@ TextOutput.__class__ = 'TextOutput'
 ----------------------------------------------------------------
 
 local function nopCallable()
-    --print(42)
     return nopCallable
 end
 
@@ -3353,7 +3352,7 @@ end
         if ok then
             return {status = NodeStatus.SUCCESS}
         end
-        -- print('ok="'..prettystr(ok)..'" err="'..prettystr(err)..'"')
+        -- dbg('ok="'..prettystr(ok)..'" err="'..prettystr(err)..'"')
 
         if type(err) == 'string' then
             -- if the error is a string, we assume it's a runtime error and we keep the message as is
@@ -3706,7 +3705,6 @@ end
 
     function M.LuaUnit:registerSuite()
         -- register the current instance into our global array of instances
-        -- print('-> Register suite')
         dbg('registerSuite()')
         if #M.LuaUnit.instances == 0 then restoreExit = M.system.installExitGuard() end
         M.LuaUnit.instances[ #M.LuaUnit.instances+1 ] = self
@@ -3731,7 +3729,7 @@ end
 
         if instanceIdx ~= nil then
             removeSuite(instanceIdx)
-            -- print('Unregister done')
+            -- dbg('Unregister done')
         end
 
     end
