@@ -30,13 +30,17 @@ end
 local function loadSandboxedLuaUnit()
     local unit, env = loadInHost({})
     local system = unit.system
-    system.installExitGuard = function() end
-    system.getenv = function() return nil end
+    system.writeLine = function() end
+    system.write = function() end
+    system.flush = function() end
+    system.exit = function() end
+    system.debug = function() return nil end
     system.clock = function() return 0 end
     system.date = function() return '' end
-    system.write = function() end
-    system.writeLine = function() end
-    system.flush = function() end
+    system.getenv = function() return nil end
+    system.open = function() return nil end
+    system.seedRandom = function() return nil end
+    system.installExitGuard = function() return nil end
     return unit, env
 end
 
