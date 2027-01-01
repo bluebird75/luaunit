@@ -1603,6 +1603,58 @@ global variable **prior** to importing LuaUnit:
     [...]
 
 
+Running in an embedded host
+===========================
+
+LuaUnit can run a suite in memory when the host provides the standard math
+functions but omits the module loader, operating system, file I/O or debug
+library. The host must make LuaUnit itself available. If there is no console,
+select the NIL output format and read the runner's result.
+
+.. code-block:: lua
+
+    local lu = require('luaunit')
+    lu.system.getenv = function() return nil end
+    lu.system.date = function() return "" end
+    lu.system.installExitGuard = function() end
+    local now = 10
+    lu.system.clock = function() return now end
+
+    local runner = lu.LuaUnit.new()
+    runner:setOutputType('NIL')
+    runner:runSuiteByInstances({
+        {'testExample', function() now = now + 2 end},
+    })
+    assert(runner.result.successCount == 1)
+    assert(runner.result.duration == 2)
+
+Configure individual functions on ``lu.system`` before running a suite. They
+are shared by runners using the same LuaUnit module. Use ordinary functions
+without a ``self`` parameter. The defaults use Lua's standard libraries.
+
+* ``clock()`` returns seconds.
+* ``date(format)`` formats a date.
+* ``getenv(key)`` returns a setting or nil. Missing settings leave runner
+  defaults in effect.
+* ``open(path, mode)`` supplies a writable JUnit report handle with
+  ``write`` and ``close`` methods. If it returns nil, JUnit reports that the
+  file could not be opened.
+* ``exit(code)`` handles LuaUnit's requests to terminate. An override must
+  stop the command, for example by raising an error.
+* ``installExitGuard()`` protects against premature exit from test code. The
+  first suite installs the guard and the last suite calls the returned
+  cleanup function. Hosts without process exit can supply a no-op.
+* ``seedRandom()`` runs once before the first shuffle. Supply a no-op when
+  the host manages its own random seed.
+* ``xpcall(fn, handler)`` must preserve the error handler's result on failure.
+* ``debug()`` returns the current debug library or nil. Hosts can return a
+  private table with a Lua-compatible ``traceback(message, level)`` function.
+  LuaUnit formats the trace. Missing or failing debug services leave the
+  original error intact.
+
+Loading LuaUnit does not install the exit guard or seed the random generator.
+Replace any unavailable operations before using the corresponding features.
+
 Variables controlling LuaUnit behavior
 =========================================
 
