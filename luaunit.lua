@@ -112,17 +112,61 @@ You may also control LuaUnit options with the following environment variables:
 -- Hosts can replace these operations after loading the module, before use.
 M.system = {
 
+    -- Essential part of LuaUnit, used to catch errors when running tests and continue running tests after an error.
+    -- If you replace it, you must ideally provide a function with the same signature and behavior as xpcall(). A raw
+    -- alternative is to simply stop the program when this function encounters an error but you will lose the ability 
+    -- of running a full test suite when one of the tests fails.
+    xpcall = xpcall,
+
+    -- Used for printing the test suite progress on stdout
+    -- Replacing it with a nil function is harmless and equivalent to using the NIL output
     writeLine = function(...) io.stdout:write(...); io.stdout:write('\n') end,
+
+    -- Used for printing the test suite progress on stdout
+    -- Replacing it with a nil function is harmless and equivalent to using the NIL output
     write = function(...) io.stdout:write(...) end,
+
+    -- Used for flusing the stdout after a write witout newline.
+    -- Replacing it with a nil function is harmless
     flush = function() io.stdout:flush() end,
 
-    clock = function() return os.clock() end,
-    date = function(format) return os.date(format) end,
-    getenv = function(key) return os.getenv(key) end,
-    open = function(...) return io.open(...) end,
+    -- Used for exiting the test suite with a specific exit code when:
+    --   * --help or --version were supplied as arguments (exit 0)
+    --   * a LuaUnit configuration occured (exit -1)
+    -- Replacing it with a function that does not exit the program is harmless as long as LuaUnit is correctly setup
     exit = function(code) os.exit(code) end,
+
+    -- Used for accessing the debug library, for example to get the stack trace of an error.
+    -- Replacing with a function returning nil is harmless, but will prevent LuaUnit from being able to get the stack trace of an error.
     debug = function() return debug end,
-    xpcall = xpcall,
+
+    -- Used for measuring duration of tests and seeding the random number generator
+    -- Replacing with a function returning 0 is harmless:
+    --   * the random generator will be seeded with 0, which makes is deterministic (good for reproducible tests)
+    --   * the duration of the tests will always be 0, but this is only informative
+    clock = function() return os.clock() end,
+
+    -- Used for indicating the current date and time when running a test
+    -- This is only informative, so replacing with a function returning an empty string is harmless
+    date = function(format) return os.date(format) end,
+
+    -- Used for reading environment variables:
+    --   * LUAUNIT_OUTPUT: optional way to configure output type (same as --output or passing the output type to run() or runSuite())
+    --   * LUAUNIT_JUNIT_FNAME: optional way to configure the name of the junit xml file (same as --name or passing the name to run() or runSuite())
+    --   * LUAUNIT_DEBUG: optional way to force debug output when debugging LuaUnit itself
+    --   * LUAUNIT_DATEFMT: optional way to force date format used in the output instead of the default operating system convention
+    -- 
+    -- None of these environment variables are mandatory, and replacing getenv() with a function returning nil is harmless
+    getenv = function(key) return os.getenv(key) end,
+
+
+    -- Used only with JUnit XML output, to create the XML file. 
+    -- Replacing with a function returning nil is harmless if you don't use JUnit XML output file. If you want the Junit
+    -- XML output, you must provide a function with the same signature and behavior as io.open() to be able to create the XML file content.
+    open = function(...) return io.open(...) end,
+
+    -- Used for seeding the random number generator, when running the tests with the --shuffle option.
+    -- Replacing with a function returning nothing is harmless, but will make the tests run in a deterministic order (good for reproducible tests).
     seedRandom = function() math.randomseed(math.floor(M.system.clock()*1E11)) end,
 }
 
