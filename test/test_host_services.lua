@@ -34,6 +34,9 @@ local function loadSandboxedLuaUnit()
     system.getenv = function() return nil end
     system.clock = function() return 0 end
     system.date = function() return '' end
+    system.write = function() end
+    system.writeLine = function() end
+    system.flush = function() end
     return unit, env
 end
 

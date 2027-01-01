@@ -111,6 +111,11 @@ You may also control LuaUnit options with the following environment variables:
 
 -- Hosts can replace these operations after loading the module, before use.
 M.system = {
+
+    writeLine = function(...) io.stdout:write(...); io.stdout:write('\n') end,
+    write = function(...) io.stdout:write(...) end,
+    flush = function() io.stdout:flush() end,
+
     clock = function() return os.clock() end,
     date = function(format) return os.date(format) end,
     getenv = function(key) return os.getenv(key) end,
@@ -2296,17 +2301,16 @@ function genericOutput.new(runner, default_verbosity)
 end
 
 -- Output destinations can override these methods independently per formatter.
-function genericOutput:emit(...)
-    io.stdout:write(...)
+function genericOutput:emitLine(...)
+    M.system.writeLine(...)
 end
 
-function genericOutput:emitLine(...)
-    io.stdout:write(...)
-    io.stdout:write('\n')
+function genericOutput:emit(...)
+    M.system.write(...)
 end
 
 function genericOutput:flushOutput()
-    io.stdout:flush()
+    M.system:flush()
 end
 
 -- abstract ("empty") methods
