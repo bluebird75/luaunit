@@ -330,15 +330,20 @@ local function sortedPairs(tbl)
 end
 M.private.sortedPairs = sortedPairs
 
-local seeded = false
-local function randomizeTable( t )
-    if not seeded then
+
+local SEEDED = false
+local function luaunit_random(i)
+    if not SEEDED then
         M.system.seedRandom()
-        seeded = true
+        SEEDED = true
     end
+    return math.random(i)
+end
+
+local function randomizeTable( t )
     -- randomize the item orders of the table t
     for i = #t, 2, -1 do
-        local j = math.random(i)
+        local j = luaunit_random(i)
         if i ~= j then
             t[i], t[j] = t[j], t[i]
         end
