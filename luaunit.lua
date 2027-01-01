@@ -171,6 +171,7 @@ M.system = {
     seedRandom = function() math.randomseed(math.floor(M.system.clock()*1E11)) end,
 }
 
+-- Our internal exit function, which routes M.systm.exit()
 local function requestExit(code)
     M.system.exit(code)
     error('LuaUnit exit handler returned for status '..code, 2)
@@ -196,8 +197,8 @@ I have seen the case where running a big suite of test cases and one of them wou
 perform a os.exit(0), making the outside world think that the full test suite was executed
 successfully.
 
-This is an attempt to mitigate this problem: we override os.exit() to now let a test
-exit the framework while we are running. When we are not running, it behaves normally.
+This is an attempt to mitigate this problem: we override os.exit() to catch a test
+exiting the framework while we are running. When we are not running, it behaves normally.
 ]]
 
 local function guardedExit(...)
@@ -211,8 +212,11 @@ To force exit LuaUnit while running, please call before os.exit (assuming lu is 
 
 ]]
         M.private.error_fmt(2, msg)
+        return
     end
-    M.oldOsExit(...)
+
+    -- OK, we are allowed to exit
+    M.system.exit(...)
 end
 
 function M.system.installExitGuard()
