@@ -331,7 +331,7 @@ function TestHostReporting:testSilentRunsStillReportResultsToTheHost()
     lu.assertEquals(runner.result.successCount, 1)
 end
 
-function TestHostReporting:testHostReceivesAClosedJUnitReport()
+function TestHostReporting:testHostReceivesJUnitReport()
     -- Arrange
     local unit = loadSandboxedLuaUnit()
     local runner = unit.LuaUnit.new()
