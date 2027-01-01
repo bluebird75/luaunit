@@ -137,6 +137,10 @@ M.system = {
     -- Replacing it with a function that does not exit the program is harmless as long as LuaUnit is correctly setup
     exit = function(code) os.exit(code) end,
 
+    -- Used by LuaUnit to install a guard on os.exit() to prevent the test suite from exiting prematurely when a test calls os.exit()
+    -- Replacing with a function returning nil will remove LuaUnit protection against premature exit. Not a big deal, this is a very unusual error.
+    installExitGuard = nil, -- the function is overwritten by LuaUnit when it is loaded, see below
+
     -- Used for accessing the debug library, for example to get the stack trace of an error.
     -- Replacing with a function returning nil is harmless, but will prevent LuaUnit from being able to get the stack trace of an error.
     debug = function() return debug end,
@@ -171,7 +175,7 @@ M.system = {
     seedRandom = function() math.randomseed(math.floor(M.system.clock()*1E11)) end,
 }
 
--- Our internal exit function, which routes M.systm.exit()
+-- Our internal exit function, which routes M.system.exit()
 local function requestExit(code)
     M.system.exit(code)
     error('LuaUnit exit handler returned for status '..code, 2)
@@ -219,8 +223,10 @@ To force exit LuaUnit while running, please call before os.exit (assuming lu is 
     M.system.exit(...)
 end
 
+-- Used by LuaUnit to install a guard on os.exit() to prevent the test suite from exiting prematurely when a test calls os.exit()
+-- Replacing with a function returning nil will remove LuaUnit protection against premature exit. Not a big deal, this is a very unusual error.
 function M.system.installExitGuard()
-    M.oldOsExit = os.exit
+    M.oldOsExit = os and os.exit or nil
     os.exit = guardedExit
     return function()
         if os.exit == guardedExit then os.exit = M.oldOsExit end
