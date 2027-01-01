@@ -3621,8 +3621,6 @@ end
 
         if self.result.aborted then
             self.output:emitLine("LuaUnit ABORTED (as requested by --error or --failure option)")
-            self:unregisterSuite()
-            requestExit(-2)
         end
     end
 

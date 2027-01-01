@@ -603,15 +603,15 @@ function testStopOnError()
     lu.assertEquals( 0,
         check_text_output('test/test_with_err_fail_pass.lua', '--quiet -p TestSome --error',
             'test/errFailPassTextStopOnError-2.txt', 
-            'test/ref/errFailPassTextStopOnError-2.txt', -2 ) )
+            'test/ref/errFailPassTextStopOnError-2.txt', 3 ) )
     lu.assertEquals( 0,
         check_text_output('test/test_with_err_fail_pass.lua', '--quiet -p TestAnoth --failure',
             'test/errFailPassTextStopOnError-3.txt', 
-            'test/ref/errFailPassTextStopOnError-3.txt', -2 ) )
+            'test/ref/errFailPassTextStopOnError-3.txt', 1 ) )
     lu.assertEquals( 0,
         check_text_output('test/test_with_err_fail_pass.lua', '--quiet -p TestSome --failure',
             'test/errFailPassTextStopOnError-4.txt', 
-            'test/ref/errFailPassTextStopOnError-4.txt', -2 ) )
+            'test/ref/errFailPassTextStopOnError-4.txt', 1 ) )
 end
 
 local filesToGenerateExampleXml = {
